@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import csv
 from dataclasses import dataclass
+import io
 import json
 import math
 from pathlib import Path
+import re
 from typing import Any, List, Mapping, Optional, Sequence, Union
 
 __all__ = ["TrialRow", "DataLoadError", "load_rows"]
@@ -74,7 +76,7 @@ def _parse_repeat(value: Any, context: str) -> int:
         raise DataLoadError(f"{context}: invalid integer for 'repeat': {value!r}")
     try:
         parsed = int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise DataLoadError(f"{context}: invalid integer for 'repeat': {value!r}") from None
     if isinstance(value, float) and not value.is_integer():
         raise DataLoadError(f"{context}: 'repeat' must be an integer, got {value!r}")
@@ -132,10 +134,10 @@ def _row_from_mapping(raw: Mapping[str, Any], context: str) -> TrialRow:
 def _rows_from_csv(path: Path, delimiter: str) -> List[TrialRow]:
     try:
         text = path.read_text(encoding="utf-8-sig")
-    except OSError as err:
+    except (OSError, UnicodeDecodeError) as err:
         raise DataLoadError(f"cannot read {path}: {err}") from None
 
-    reader = csv.DictReader(text.splitlines(), delimiter=delimiter)
+    reader = csv.DictReader(io.StringIO(text, newline=""), delimiter=delimiter)
     if not reader.fieldnames:
         raise DataLoadError(f"{path}: CSV file is empty or missing a header row")
 
@@ -159,11 +161,11 @@ def _rows_from_csv(path: Path, delimiter: str) -> List[TrialRow]:
 def _rows_from_jsonl(path: Path) -> List[TrialRow]:
     try:
         text = path.read_text(encoding="utf-8-sig")
-    except OSError as err:
+    except (OSError, UnicodeDecodeError) as err:
         raise DataLoadError(f"cannot read {path}: {err}") from None
 
     rows: List[TrialRow] = []
-    for line_no, line in enumerate(text.splitlines(), start=1):
+    for line_no, line in enumerate(re.split(r"\r\n|\n|\r", text), start=1):
         stripped = line.strip()
         if not stripped:
             continue
@@ -334,7 +336,7 @@ def _is_study01_rows(raw_rows: Sequence[Any]) -> bool:
 def _rows_from_json(path: Path, *, arm_name: Optional[str] = None, include_b1: bool = False) -> List[TrialRow]:
     try:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
-    except OSError as err:
+    except (OSError, UnicodeDecodeError) as err:
         raise DataLoadError(f"cannot read {path}: {err}") from None
     except json.JSONDecodeError as err:
         raise DataLoadError(f"{path}: invalid JSON: {err}") from None

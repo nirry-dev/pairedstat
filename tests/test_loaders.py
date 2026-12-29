@@ -166,6 +166,53 @@ class TestLoaders(unittest.TestCase):
         with self.assertRaises(DataLoadError):
             load_rows(bad_evalkit)
 
+    def test_overflow_repeat_raises_data_load_error(self) -> None:
+        inf_repeat = self.dir / "inf_repeat.jsonl"
+        inf_repeat.write_text(
+            '{"task_id":"T1","arm":"A","repeat":Infinity,"passed":true,"cost_usd":0.5}\n',
+            encoding="utf-8",
+        )
+        with self.assertRaises(DataLoadError):
+            load_rows(inf_repeat)
+
+    def test_unicode_decode_error_raises_data_load_error(self) -> None:
+        for ext in (".csv", ".tsv", ".jsonl", ".json"):
+            bad = self.dir / f"bad_utf8{ext}"
+            bad.write_bytes(b"\xff\xfe\x00\x01")
+            with self.assertRaises(DataLoadError, msg=f"expected DataLoadError for {ext}"):
+                load_rows(bad)
+
+    def test_unicode_line_separators_do_not_split_rows(self) -> None:
+        csv_path = self.dir / "u2028.csv"
+        csv_path.write_text(
+            'task_id,arm,repeat,passed,cost_usd,stratum\n'
+            'T1,A,1,true,0.5,"line\u2028sep\u2029here"\n',
+            encoding="utf-8",
+        )
+        csv_rows = load_rows(csv_path)
+        self.assertEqual(len(csv_rows), 1)
+        self.assertEqual(csv_rows[0].stratum, "line\u2028sep\u2029here")
+
+        jsonl_path = self.dir / "u2028.jsonl"
+        jsonl_path.write_text(
+            json.dumps(
+                {
+                    "task_id": "T1",
+                    "arm": "A",
+                    "repeat": 1,
+                    "passed": True,
+                    "cost_usd": 0.5,
+                    "stratum": "a\u2028b\u2029c",
+                },
+                ensure_ascii=False,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        jsonl_rows = load_rows(jsonl_path)
+        self.assertEqual(len(jsonl_rows), 1)
+        self.assertEqual(jsonl_rows[0].stratum, "a\u2028b\u2029c")
+
 
 if __name__ == "__main__":
     unittest.main()

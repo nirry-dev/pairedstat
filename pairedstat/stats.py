@@ -496,6 +496,9 @@ def wilcoxon_signed_rank_midrank(differences: Sequence[float]) -> WilcoxonResult
     nonzero differences ``m <= 62``, and a tie-corrected, continuity-corrected
     normal approximation for ``m > 62``.
     """
+    for idx, d in enumerate(differences):
+        if not math.isfinite(d):
+            raise ValueError(f"differences[{idx}] must be finite, got {d!r}")
     eps = 1e-12
     nonzero = [d for d in differences if abs(d) > eps]
     m = len(nonzero)
