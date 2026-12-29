@@ -160,6 +160,11 @@ class TestWilcoxon(unittest.TestCase):
         assert large_res.two_sided_p_value is not None
         self.assertLess(large_res.two_sided_p_value, 0.001)
 
+    def test_rejects_non_finite_values(self) -> None:
+        for bad in ([math.nan], [1.0, math.inf], [-math.inf, 0.5]):
+            with self.assertRaises(ValueError):
+                wilcoxon_signed_rank_midrank(bad)
+
 
 class TestHolmBonferroni(unittest.TestCase):
     def test_step_down_ordering_and_fwer_stoppage(self) -> None:

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pairedstat"
-version = "0.1.0"
+version = "0.1.1"
 description = "Zero-dependency matched-budget statistical inference CLI and library for AI evaluations: stratified BCa cluster bootstrap, Welch-Satterthwaite paired tests, exact Wilcoxon signed-rank, Holm-Bonferroni FWER control, and ITT CPVC economics."
 readme = "README.md"
 requires-python = ">=3.9"
